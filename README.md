@@ -102,6 +102,8 @@ npm run dist:mac
 
 构建结果会生成到 `dist/`。当前配置仅生成 Apple Silicon 版本；`dist/` 是可重复生成的构建产物，因此不会提交到 Git 仓库。
 
+推送 `v*` 标签后，GitHub Actions 会在 macOS runner 上执行相同构建，并把 DMG 与 `SHA256SUMS.txt` 发布到对应的 GitHub Release；也可以从 Actions 页面手动指定已有标签重新发布。
+
 ## 会话附件存储
 
 PDF 不会被复制到用户的项目目录。桌面客户端将其保存在：

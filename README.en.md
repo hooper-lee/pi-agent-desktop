@@ -100,6 +100,8 @@ npm run dist:mac
 
 The generated installer is written to `dist/`. The current configuration targets Apple Silicon only. Since `dist/` can be reproduced from source, it is excluded from Git; ready-to-use installers are published as GitHub Release assets instead.
 
+Pushing a `v*` tag runs the same build on a GitHub-hosted macOS runner and publishes both the DMG and `SHA256SUMS.txt` to that GitHub Release. An existing tag can also be rebuilt manually from the Actions page.
+
 ## Session attachment storage
 
 PDFs are not copied into user projects. The desktop app stores them under:
