@@ -2,6 +2,10 @@
   <img src="build/icon.png" width="112" alt="Pi Agent Desktop icon">
 </p>
 
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
+
 <h1 align="center">Pi Agent Desktop</h1>
 
 <p align="center">
@@ -16,6 +20,16 @@
 
 > [!IMPORTANT]
 > 本项目是基于 [`agegr/pi-web`](https://github.com/agegr/pi-web)（MIT）的社区桌面封装与增强，并非 Pi Web 官方发行版。原项目版权与完整许可证见 [第三方声明](THIRD_PARTY_NOTICES.md)。
+
+## 下载与安装
+
+[下载 Pi Agent Desktop v1.3.0（macOS Apple Silicon DMG）](https://github.com/hooper-lee/pi-agent-desktop/releases/latest/download/Pi-Agent-1.3.0-arm64.dmg)
+
+1. 下载并打开 DMG；
+2. 将 **Pi Agent Desktop** 拖入“应用程序”；
+3. 由于当前版本尚未使用 Apple Developer ID 签名，首次启动请在 Finder 中右键 App 并选择“打开”。
+
+安装包已经包含 Electron、Pi Web 和运行时依赖。普通用户无需安装 Node.js 或 npm，只需准备好 Pi coding agent 的模型与凭据即可使用。
 
 ## 界面预览
 
@@ -38,6 +52,7 @@
 - **原生目录选择器**：选择本地项目时可直接打开 Finder 目录选择窗口，无需手输路径。
 - **安全导出与导航**：修复 Electron 内导出跳转、返回操作和 macOS 窗口按钮遮挡问题。
 - **版本可见**：主界面左上角持续显示桌面客户端版本号。
+- **多语言界面**：保留 Pi Web 的简体中文、繁体中文与英文切换能力。
 
 ## 与上游 Pi Web 的关系
 
@@ -53,17 +68,17 @@ Pi Agent Desktop
 
 上游 Pi Web 的修改、版权与许可证要求均予以保留。若问题也能在纯浏览器版 Pi Web 中复现，请优先向[上游仓库](https://github.com/agegr/pi-web/issues)反馈；仅在此桌面封装中出现的问题，可以提交到本仓库。
 
-## 环境要求
+## 使用要求
 
 - macOS 13 或更高版本
 - Apple Silicon（arm64）
-- Node.js 22.19.0 或更高版本
-- npm
 - 已配置的 [Pi coding agent](https://github.com/earendil-works/pi) 模型与凭据
 
 当前构建未使用 Apple Developer ID 签名。首次打开打包后的 App 时，可能需要在 Finder 中右键选择“打开”。
 
 ## 本地开发
+
+从源码运行或自行构建时，另需 Node.js 22.19.0 或更高版本及 npm。
 
 ```bash
 git clone https://github.com/hooper-lee/pi-agent-desktop.git
@@ -119,6 +134,7 @@ docs/screenshots/              README 界面截图（空白测试数据）
 electron/main.cjs              Electron 主进程与本地服务
 electron/preload.cjs           渲染层增强功能
 electron/session-attachments.cjs  PDF 会话附件存储
+README.en.md                   英文项目说明
 package.json                   依赖、脚本和 electron-builder 配置
 ```
 
@@ -134,4 +150,3 @@ package.json                   依赖、脚本和 electron-builder 配置
 ## License
 
 本项目新增的桌面封装代码采用 [MIT License](LICENSE)。上游 Pi Web 及其他依赖保留各自许可证，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-
