@@ -1,0 +1,88 @@
+{
+  "name": "pi-agent-desktop",
+  "version": "1.3.0",
+  "private": true,
+  "description": "An unofficial macOS desktop client for Pi Web with native integrations and workflow enhancements",
+  "license": "MIT",
+  "author": "hooper-lee",
+  "homepage": "https://github.com/hooper-lee/pi-agent-desktop#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hooper-lee/pi-agent-desktop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hooper-lee/pi-agent-desktop/issues"
+  },
+  "keywords": [
+    "pi",
+    "pi-web",
+    "electron",
+    "macos",
+    "ai-agent",
+    "desktop"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "main": "electron/main.cjs",
+  "scripts": {
+    "desktop": "electron .",
+    "dist:mac": "electron-builder --mac --arm64",
+    "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/session-attachments.cjs"
+  },
+  "dependencies": {
+    "@agegr/pi-web": "^0.9.0"
+  },
+  "build": {
+    "appId": "com.piagent.desktop",
+    "productName": "Pi Agent",
+    "artifactName": "Pi-Agent-${version}-${arch}.${ext}",
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/@agegr/pi-web/.next/**/*",
+      "node_modules/@img/**/*",
+      "node_modules/sharp/**/*"
+    ],
+    "files": [
+      "electron/**/*",
+      "package.json",
+      "node_modules/@agegr/pi-web/.next/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "dmg": {
+      "title": "Pi Agent ${version}",
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "contents": [
+        {
+          "x": 150,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 390,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^44.2.0",
+    "electron-builder": "^26.15.3"
+  }
+}

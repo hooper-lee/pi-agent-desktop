@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Local runtime data
+session-attachments/
+*.log
+npm-debug.log*
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.mobileprovision
+
+# Editors and macOS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
