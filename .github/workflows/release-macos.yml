@@ -38,7 +38,7 @@ jobs:
         run: npm run check
 
       - name: Build Apple Silicon installer
-        run: npm run dist:mac
+        run: npm run dist:mac -- --publish never
 
       - name: Prepare checksum
         run: |
