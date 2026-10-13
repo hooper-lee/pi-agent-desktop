@@ -558,6 +558,19 @@ if (!app.requestSingleInstanceLock()) {
     return searchSystemFiles(options);
   });
 
+  ipcMain.handle("pi-desktop:choose-system-files", async (event) => {
+    if (!isLocalUrl(event.senderFrame?.url ?? "") || !mainWindow) return [];
+
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: "浏览系统文件",
+      defaultPath: app.getPath("home"),
+      buttonLabel: "插入",
+      properties: ["openFile", "multiSelections", "showHiddenFiles"],
+    });
+
+    return result.canceled ? [] : result.filePaths;
+  });
+
   ipcMain.handle("pi-desktop:save-pdf-attachments", async (event, options) => {
     if (!isLocalUrl(event.senderFrame?.url ?? "")) {
       throw new Error("不允许从当前页面保存会话附件。");

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.3.0-c96442">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.4.0-c96442">
   <img alt="Platform" src="https://img.shields.io/badge/macOS-Apple%20Silicon-2c2a26">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-6b685f"></a>
 </p>
@@ -23,7 +23,7 @@
 
 ## Download and install
 
-[Download Pi Agent Desktop v1.3.0 for macOS Apple Silicon (DMG)](https://github.com/hooper-lee/pi-agent-desktop/releases/latest/download/Pi-Agent-1.3.0-arm64.dmg)
+[Download Pi Agent Desktop v1.4.0 for macOS Apple Silicon (DMG)](https://github.com/hooper-lee/pi-agent-desktop/releases/latest/download/Pi-Agent-1.4.0-arm64.dmg)
 
 1. Download and open the DMG.
 2. Drag **Pi Agent Desktop** into Applications.
@@ -46,7 +46,7 @@ The screenshots were captured in an isolated blank test environment and contain 
 - **Built-in plugin marketplace:** browse and search packages from [`pi.dev/packages`](https://pi.dev/packages), including categories, sorting, and pagination.
 - **Global or project installs:** choose the installation scope while retaining the resolved plugin path.
 - **Manual plugin sources:** install npm, Git, or local plugins that are not listed in the marketplace.
-- **System-wide `@` file search:** use macOS Spotlight to find files outside the current project and insert their absolute paths.
+- **System-wide `@` file search:** use macOS Spotlight to find files outside the current project, or use “Browse…” to navigate folders in Finder and insert absolute paths.
 - **PDF session attachments:** attach images or PDFs while keeping uploaded PDFs outside the project directory.
 - **Attachment lifecycle management:** draft PDFs are bound to a session and removed when that session is deleted.
 - **Native folder picker:** choose a local project through Finder instead of typing a path.
@@ -123,7 +123,7 @@ PDFs are not copied into user projects. The desktop app stores them under:
 - The bundled web service listens only on a random `127.0.0.1` port.
 - The project does not upload Pi sessions, API keys, or local attachments to a remote server.
 - Marketplace data comes from `pi.dev`; review the source and permissions of third-party packages before installation.
-- System-wide file search uses macOS Spotlight and returns local paths only, filtering common caches, dependency folders, and temporary directories by default.
+- System-wide file search supports both macOS Spotlight queries and native Finder folder browsing, while Spotlight results filter common caches, dependency folders, and temporary directories by default.
 - Never commit `.env`, certificates, `~/.pi/agent`, or `session-attachments`.
 
 ## Project structure

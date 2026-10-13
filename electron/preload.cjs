@@ -73,6 +73,8 @@ const systemFileSearchState = {
   selectedIndex: 0,
   requestId: 0,
   timer: null,
+  pendingMention: null,
+  browsing: false,
 };
 
 const marketplaceState = {
@@ -91,6 +93,7 @@ const marketplaceState = {
   notice: null,
   installing: null,
   requestId: 0,
+  searchComposing: false,
 };
 
 function installVersionBadge(version) {
@@ -191,7 +194,7 @@ function getCurrentProjectDirectory() {
 function formatTargetPath() {
   if (marketplaceState.scope === "global") return "~/.pi/agent/{npm,git}";
   const project = marketplaceState.cwd || "<当前项目>";
-  return `${project.replace(/[\\/]+$/, "")}/.pi/agent/{npm,git}`;
+  return `${project.replace(/[\\/]+$/, "")}/.pi/{npm,git}`;
 }
 
 function normalizeInstalledScope(scope) {
@@ -389,6 +392,12 @@ function renderMarketplace() {
   const root = document.querySelector("[data-pi-plugin-marketplace]");
   if (!(root instanceof HTMLElement)) return;
 
+  const activeSearch = document.activeElement;
+  const restoreSearchFocus =
+    activeSearch instanceof HTMLInputElement &&
+    activeSearch.matches("[data-market-search]");
+  const selectionStart = restoreSearchFocus ? activeSearch.selectionStart : null;
+  const selectionEnd = restoreSearchFocus ? activeSearch.selectionEnd : null;
   const manual = marketplaceState.mode === "manual";
   root.classList.toggle("is-manual", manual);
   root.innerHTML = `
@@ -459,7 +468,17 @@ function renderMarketplace() {
                 : ""
             }
           </div>`
-    }`;
+            }`;
+
+  if (restoreSearchFocus && !manual) {
+    const nextSearch = root.querySelector("[data-market-search]");
+    if (nextSearch instanceof HTMLInputElement) {
+      nextSearch.focus({ preventScroll: true });
+      if (selectionStart !== null && selectionEnd !== null) {
+        nextSearch.setSelectionRange(selectionStart, selectionEnd);
+      }
+    }
+  }
 
   const detail = root.parentElement;
   if (detail) {
@@ -476,28 +495,18 @@ function findAddPluginButton(panel) {
   );
 }
 
-function findOriginalPluginForm(root) {
-  const detail = root.parentElement;
-  const input = detail?.querySelector("#plugin-source");
-  if (!(input instanceof HTMLInputElement)) return null;
-  return { detail, input };
-}
-
 async function installMarketplacePackage(name) {
   const root = document.querySelector("[data-pi-plugin-marketplace]");
   if (!(root instanceof HTMLElement) || marketplaceState.installing) return;
-  const original = findOriginalPluginForm(root);
-  if (!original) {
-    marketplaceState.notice = "原安装表单暂不可用，请切换到“手动添加”后重试。";
+
+  const cwd = getCurrentProjectDirectory() || marketplaceState.cwd;
+  if (!cwd) {
+    marketplaceState.notice = "无法确定当前项目目录，请重新打开设置后重试。";
     renderMarketplace();
     return;
   }
 
-  const scopeButton = [...original.detail.querySelectorAll("button")].find((button) => {
-    const label = button.textContent?.trim().toLowerCase();
-    return label === marketplaceState.scope;
-  });
-  if (!(scopeButton instanceof HTMLButtonElement) || scopeButton.disabled) {
+  if (marketplaceState.scope === "project" && !marketplaceState.projectResourcesLoaded) {
     marketplaceState.notice = "当前项目不可安装项目级插件，请先信任项目或改选全局。";
     renderMarketplace();
     return;
@@ -506,68 +515,42 @@ async function installMarketplacePackage(name) {
   marketplaceState.installing = name;
   marketplaceState.notice = null;
   renderMarketplace();
-  scopeButton.click();
-  updateReactInput(original.input, `npm:${name}`);
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  const installButton = [...original.detail.querySelectorAll("button")].find(
-    (button) =>
-      button.classList.contains("config-button-primary") &&
-      !["global", "project"].includes(button.textContent?.trim().toLowerCase()),
-  );
-  if (!(installButton instanceof HTMLButtonElement)) {
+  try {
+    const source = `npm:${name}`;
+    const response = await fetch("/api/plugins", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cwd,
+        action: "install",
+        source,
+        scope: marketplaceState.scope,
+      }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(
+        typeof data?.error === "string" && data.error
+          ? data.error
+          : `安装请求失败（HTTP ${response.status}）`,
+      );
+    }
+
+    marketplaceState.cwd = cwd;
+    marketplaceState.installedPackages = Array.isArray(data?.packages) ? data.packages : [];
+    marketplaceState.projectResourcesLoaded = data?.projectResourcesLoaded !== false;
+    const installed = findInstalledPackage(name, marketplaceState.scope);
+    marketplaceState.notice = installed?.installedPath
+      ? `安装完成：${installed.installedPath}`
+      : `安装完成：${source}`;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    marketplaceState.notice = `安装失败：${message}`;
+  } finally {
     marketplaceState.installing = null;
-    marketplaceState.notice = "没有找到安装按钮，请切换到“手动添加”后重试。";
     renderMarketplace();
-    return;
   }
-
-  const startedAt = Date.now();
-  while (installButton.disabled && Date.now() - startedAt < 2500) {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  if (installButton.disabled) {
-    marketplaceState.installing = null;
-    marketplaceState.notice = "安装信息未能写入原表单，请重试。";
-    renderMarketplace();
-    return;
-  }
-
-  installButton.click();
-  let observedBusy = false;
-  let readyChecks = 0;
-  const watchStartedAt = Date.now();
-  while (Date.now() - watchStartedAt < 120_000) {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    if (!document.body.contains(original.input)) {
-      marketplaceState.installing = null;
-      return;
-    }
-    if (installButton.disabled) {
-      observedBusy = true;
-      readyChecks = 0;
-      continue;
-    }
-    readyChecks += 1;
-    if (observedBusy || readyChecks >= 3) {
-      const errorText = [
-        ...original.detail.querySelectorAll('[role="alert"], [class*="error"], p, span'),
-      ]
-        .map((element) => element.textContent?.trim())
-        .find(
-          (text) =>
-            text && text.length < 400 && /error|failed|failure|失败|错误|无法安装/i.test(text),
-        );
-      marketplaceState.installing = null;
-      marketplaceState.notice = errorText || "安装没有完成，请检查插件来源或改用手动添加。";
-      renderMarketplace();
-      return;
-    }
-  }
-
-  marketplaceState.installing = null;
-  marketplaceState.notice = "安装等待超时，请刷新插件列表确认安装状态。";
-  renderMarketplace();
 }
 
 function handleMarketplaceClick(event) {
@@ -622,8 +605,26 @@ function handleMarketplaceInput(event) {
   if (!(target instanceof HTMLInputElement) || !target.matches("[data-market-search]")) return;
   marketplaceState.query = target.value;
   marketplaceState.page = 1;
+  if (event.isComposing || marketplaceState.searchComposing) return;
   clearTimeout(marketplaceSearchTimer);
-  marketplaceSearchTimer = setTimeout(() => void loadMarketplacePage(), 350);
+  marketplaceSearchTimer = setTimeout(() => void loadMarketplacePage(), 700);
+}
+
+function handleMarketplaceCompositionStart(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement) || !target.matches("[data-market-search]")) return;
+  marketplaceState.searchComposing = true;
+  clearTimeout(marketplaceSearchTimer);
+}
+
+function handleMarketplaceCompositionEnd(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement) || !target.matches("[data-market-search]")) return;
+  marketplaceState.searchComposing = false;
+  marketplaceState.query = target.value;
+  marketplaceState.page = 1;
+  clearTimeout(marketplaceSearchTimer);
+  marketplaceSearchTimer = setTimeout(() => void loadMarketplacePage(), 700);
 }
 
 function handleMarketplaceChange(event) {
@@ -737,6 +738,8 @@ function mountMarketplace(panel) {
     root.addEventListener("click", handleMarketplaceClick);
     root.addEventListener("input", handleMarketplaceInput);
     root.addEventListener("change", handleMarketplaceChange);
+    root.addEventListener("compositionstart", handleMarketplaceCompositionStart);
+    root.addEventListener("compositionend", handleMarketplaceCompositionEnd);
     detail.prepend(root);
     renderMarketplace();
     if (!marketplaceState.result && !marketplaceState.loading) void loadMarketplacePage();
@@ -916,6 +919,26 @@ function installClaudeStyle() {
       box-shadow: 0 1px 3px rgba(50, 43, 34, 0.11);
     }
 
+    .pi-system-file-browse {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      margin-left: 4px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .pi-system-file-browse:hover {
+      border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+      color: var(--accent);
+    }
+
     [data-pi-system-file-status] {
       min-width: 0;
       overflow: hidden;
@@ -1068,6 +1091,12 @@ function findMentionPopup(textarea) {
   }) ?? null;
 }
 
+function updateSystemFileResults(systemResults, renderKey, markup) {
+  if (systemResults.dataset.piRenderKey === renderKey) return;
+  systemResults.dataset.piRenderKey = renderKey;
+  systemResults.innerHTML = markup;
+}
+
 function renderSystemFileSearch(popup) {
   const originalHeaderLabel = popup.querySelector("[data-pi-project-file-status]");
   const systemHeaderLabel = popup.querySelector("[data-pi-system-file-status]");
@@ -1087,51 +1116,53 @@ function renderSystemFileSearch(popup) {
       button.getAttribute("data-pi-file-scope") === systemFileSearchState.scope,
     );
   });
+  popup.querySelector("[data-pi-browse-system-files]")?.toggleAttribute("hidden", !isSystem);
 
   if (!isSystem) return;
   if (systemHeaderLabel) {
-    systemHeaderLabel.textContent = systemFileSearchState.loading
+    const status = systemFileSearchState.loading
       ? "系统文件 · 搜索中…"
       : `系统文件 · ${systemFileSearchState.results.length} 个匹配项`;
+    if (systemHeaderLabel.textContent !== status) systemHeaderLabel.textContent = status;
   }
 
   if (systemFileSearchState.query.trim().length < 2) {
-    systemResults.innerHTML = `
+    updateSystemFileResults(systemResults, "prompt", `
       <div class="pi-system-file-empty">
-        <strong>搜索整个 Mac</strong>
-        <span>继续输入至少 2 个字符，通过 Spotlight 查找系统文件。</span>
-      </div>`;
+        <strong>浏览或搜索整个 Mac</strong>
+        <span>输入至少 2 个字符模糊搜索，或点击上方“浏览…”按目录选择。</span>
+      </div>`);
     return;
   }
 
   if (systemFileSearchState.loading) {
-    systemResults.innerHTML = `
+    updateSystemFileResults(systemResults, `loading:${systemFileSearchState.query}`, `
       <div class="pi-system-file-empty">
         <span class="pi-market-spinner" aria-hidden="true"></span>
         <strong>正在搜索系统文件…</strong>
-      </div>`;
+      </div>`);
     return;
   }
 
   if (systemFileSearchState.error) {
-    systemResults.innerHTML = `
+    updateSystemFileResults(systemResults, `error:${systemFileSearchState.query}:${systemFileSearchState.error}`, `
       <div class="pi-system-file-empty">
         <strong>系统搜索失败</strong>
         <span>${escapeHtml(systemFileSearchState.error)}</span>
-      </div>`;
+      </div>`);
     return;
   }
 
   if (systemFileSearchState.results.length === 0) {
-    systemResults.innerHTML = `
+    updateSystemFileResults(systemResults, `empty:${systemFileSearchState.query}`, `
       <div class="pi-system-file-empty">
         <strong>没有找到匹配文件</strong>
-        <span>系统全局结果来自 macOS Spotlight 索引。</span>
-      </div>`;
+        <span>可以换个关键词，或点击上方“浏览…”直接按目录选择。</span>
+      </div>`);
     return;
   }
 
-  systemResults.innerHTML = systemFileSearchState.results
+  const resultsMarkup = systemFileSearchState.results
     .map(
       (result, index) => `
         <button type="button" class="pi-system-file-result ${index === systemFileSearchState.selectedIndex ? "is-selected" : ""}" data-pi-system-file-path="${escapeHtml(result.path)}" data-pi-system-file-index="${index}">
@@ -1143,6 +1174,12 @@ function renderSystemFileSearch(popup) {
         </button>`,
     )
     .join("");
+  const resultsKey = JSON.stringify({
+    query: systemFileSearchState.query,
+    selectedIndex: systemFileSearchState.selectedIndex,
+    paths: systemFileSearchState.results.map((result) => result.path),
+  });
+  updateSystemFileResults(systemResults, resultsKey, resultsMarkup);
 }
 
 function mountSystemFileSearch(textarea) {
@@ -1182,6 +1219,16 @@ function mountSystemFileSearch(textarea) {
       <button type="button" data-pi-file-scope="project">当前项目</button>
       <button type="button" data-pi-file-scope="system">系统全局</button>`;
     header.insertBefore(scope, header.lastElementChild);
+  }
+
+  if (!header.querySelector("[data-pi-browse-system-files]")) {
+    const browseButton = document.createElement("button");
+    browseButton.type = "button";
+    browseButton.className = "pi-system-file-browse";
+    browseButton.dataset.piBrowseSystemFiles = "true";
+    browseButton.title = "打开 Finder，按目录浏览并选择一个或多个文件";
+    browseButton.textContent = "浏览…";
+    header.insertBefore(browseButton, header.lastElementChild);
   }
 
   let systemResults = popup.querySelector("[data-pi-system-file-results]");
@@ -1235,30 +1282,96 @@ function scheduleSystemFileSearch(popup) {
   }, 220);
 }
 
-function insertSystemFileMention(filePath) {
-  const textarea = getChatTextarea();
-  if (!(textarea instanceof HTMLTextAreaElement)) return;
-  const mention = getCurrentMention(textarea);
-  if (!mention) return;
+function getSystemMentionForInsertion(textarea) {
+  const currentMention = getCurrentMention(textarea);
+  if (currentMention) return currentMention;
 
+  const query = systemFileSearchState.query;
+  const quotedToken = `@"${query}`;
+  const quotedStart = textarea.value.lastIndexOf(quotedToken);
+  if (quotedStart >= 0) {
+    return {
+      start: quotedStart,
+      query,
+      quoted: true,
+      cursor: quotedStart + quotedToken.length,
+    };
+  }
+
+  const plainToken = `@${query}`;
+  const plainStart = textarea.value.lastIndexOf(plainToken);
+  if (plainStart < 0) return null;
+  return {
+    start: plainStart,
+    query,
+    quoted: false,
+    cursor: plainStart + plainToken.length,
+  };
+}
+
+function formatSystemFileReference(filePath) {
   const escapedPath = filePath.replaceAll('"', '\\"');
-  const reference = /\s/.test(filePath) ? `@"${escapedPath}" ` : `@${filePath} `;
-  let suffix = textarea.value.slice(mention.cursor);
-  if (mention.quoted && suffix.startsWith('"')) suffix = suffix.slice(1);
-  const nextValue = textarea.value.slice(0, mention.start) + reference + suffix;
-  const nextCursor = mention.start + reference.length;
+  return /\s/.test(filePath) ? `@"${escapedPath}"` : `@${filePath}`;
+}
+
+function insertSystemFileMentions(filePaths, mentionOverride = null) {
+  const textarea = getChatTextarea();
+  if (!(textarea instanceof HTMLTextAreaElement) || filePaths.length === 0) return false;
+
+  const references = filePaths.map(formatSystemFileReference).join(" ");
+  const mention = mentionOverride ?? getSystemMentionForInsertion(textarea);
+  let nextValue;
+  let nextCursor;
+  if (mention) {
+    let suffix = textarea.value.slice(mention.cursor);
+    if (mention.quoted && suffix.startsWith('"')) suffix = suffix.slice(1);
+    const replacement = `${references} `;
+    nextValue = textarea.value.slice(0, mention.start) + replacement + suffix;
+    nextCursor = mention.start + replacement.length;
+  } else {
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? start;
+    const before = textarea.value.slice(0, start);
+    const after = textarea.value.slice(end);
+    const leadingSpace = before && !/\s$/.test(before) ? " " : "";
+    const trailingSpace = after && !/^\s/.test(after) ? " " : "";
+    const replacement = `${leadingSpace}${references}${trailingSpace}`;
+    nextValue = before + replacement + after;
+    nextCursor = before.length + replacement.length;
+  }
+
   updateReactInput(textarea, nextValue);
+  systemFileSearchState.query = "";
+  systemFileSearchState.results = [];
+  systemFileSearchState.selectedIndex = 0;
   requestAnimationFrame(() => {
     textarea.focus();
     textarea.setSelectionRange(nextCursor, nextCursor);
   });
+  return true;
+}
+
+function insertSystemFileMention(filePath, mentionOverride = null) {
+  return insertSystemFileMentions([filePath], mentionOverride);
 }
 
 function enhancePdfAttachmentInput() {
-  const input = document.querySelector('input[type="file"][accept^="image/"]');
-  if (!(input instanceof HTMLInputElement)) return;
-  input.accept = "image/*,application/pdf,.pdf";
-  input.dataset.piPdfAttachments = "true";
+  const textarea = getChatTextarea();
+  if (!(textarea instanceof HTMLTextAreaElement)) return;
+  const composer = textarea.closest("fieldset");
+  const input =
+    composer?.querySelector('input[type="file"]') ??
+    document.querySelector('input[type="file"][accept^="image/"]');
+  if (input instanceof HTMLInputElement) {
+    const acceptedTypes = input.accept
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    if (acceptedTypes.length > 0 && !acceptedTypes.some((value) => /application\/pdf|\.pdf/i.test(value))) {
+      input.accept = [...acceptedTypes, "application/pdf", ".pdf"].join(",");
+    }
+    input.dataset.piPdfAttachments = "true";
+  }
   const attachmentTitles = new Set([
     "Attach image",
     "附加图片",
@@ -1266,13 +1379,16 @@ function enhancePdfAttachmentInput() {
     "Attach image or PDF",
     "附加图片或 PDF",
     "附加圖片或 PDF",
+    "Attach files",
+    "附加文件",
+    "附加檔案",
   ]);
-  for (const button of input.parentElement?.querySelectorAll("button") ?? []) {
-    if (!attachmentTitles.has(button.title)) continue;
-    button.title = "附加图片或 PDF（PDF 随会话保存并自动清理）";
-    button.setAttribute("aria-label", "附加图片或 PDF");
+  for (const button of composer?.querySelectorAll("button") ?? []) {
+    const label = button.getAttribute("aria-label") || button.title;
+    if (!attachmentTitles.has(label)) continue;
+    button.title = "附加文件（PDF 随会话保存并自动清理）";
+    button.setAttribute("aria-label", "附加文件（支持 PDF）");
   }
-  const textarea = getChatTextarea();
   if (textarea && textarea.placeholder.includes("@")) {
     textarea.placeholder = "消息…输入 / 使用命令，输入 @ 查找项目或系统文件";
   }
@@ -1301,14 +1417,29 @@ function installGlobalFileSearch() {
   }
 
   document.addEventListener(
-    "click",
+    "pointerdown",
     (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest("[data-pi-system-file-path], [data-pi-browse-system-files]")) return;
+      const textarea = getChatTextarea();
+      systemFileSearchState.pendingMention = textarea
+        ? getSystemMentionForInsertion(textarea)
+        : null;
+    },
+    true,
+  );
+
+  document.addEventListener(
+    "click",
+    async (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
       const scopeButton = target.closest("[data-pi-file-scope]");
       if (scopeButton) {
         event.preventDefault();
         event.stopPropagation();
+        event.stopImmediatePropagation();
         const scope = scopeButton.getAttribute("data-pi-file-scope") === "system"
           ? "system"
           : "project";
@@ -1330,12 +1461,38 @@ function installGlobalFileSearch() {
         return;
       }
 
+      const browseButton = target.closest("[data-pi-browse-system-files]");
+      if (browseButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        if (systemFileSearchState.browsing) return;
+
+        const textarea = getChatTextarea();
+        const mention = systemFileSearchState.pendingMention
+          ?? (textarea ? getSystemMentionForInsertion(textarea) : null);
+        systemFileSearchState.pendingMention = null;
+        systemFileSearchState.browsing = true;
+        try {
+          const paths = await ipcRenderer.invoke("pi-desktop:choose-system-files");
+          if (Array.isArray(paths) && paths.length > 0) {
+            insertSystemFileMentions(paths, mention);
+          }
+        } finally {
+          systemFileSearchState.browsing = false;
+        }
+        return;
+      }
+
       const resultButton = target.closest("[data-pi-system-file-path]");
       if (resultButton) {
         event.preventDefault();
         event.stopPropagation();
+        event.stopImmediatePropagation();
         const filePath = resultButton.getAttribute("data-pi-system-file-path");
-        if (filePath) insertSystemFileMention(filePath);
+        const mention = systemFileSearchState.pendingMention;
+        systemFileSearchState.pendingMention = null;
+        if (filePath) insertSystemFileMention(filePath, mention);
       }
     },
     true,
@@ -1355,6 +1512,7 @@ function installGlobalFileSearch() {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         event.stopPropagation();
+        event.stopImmediatePropagation();
         const direction = event.key === "ArrowDown" ? 1 : -1;
         systemFileSearchState.selectedIndex = Math.max(
           0,
@@ -1375,8 +1533,11 @@ function installGlobalFileSearch() {
       if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
         event.preventDefault();
         event.stopPropagation();
+        event.stopImmediatePropagation();
         const selected = systemFileSearchState.results[systemFileSearchState.selectedIndex];
-        if (selected) insertSystemFileMention(selected.path);
+        const textarea = getChatTextarea();
+        const mention = textarea ? getSystemMentionForInsertion(textarea) : null;
+        if (selected) insertSystemFileMention(selected.path, mention);
       }
     },
     true,
@@ -1529,7 +1690,13 @@ function installPdfAttachments() {
       const pdfFiles = [...(input.files ?? [])].filter(
         (file) => file.type === "application/pdf" || file.name.toLocaleLowerCase().endsWith(".pdf"),
       );
-      if (pdfFiles.length) void uploadPdfAttachments(pdfFiles);
+      if (pdfFiles.length) {
+        const remainingFiles = [...(input.files ?? [])].filter((file) => !pdfFiles.includes(file));
+        const transfer = new DataTransfer();
+        for (const file of remainingFiles) transfer.items.add(file);
+        input.files = transfer.files;
+        void uploadPdfAttachments(pdfFiles);
+      }
     },
     true,
   );

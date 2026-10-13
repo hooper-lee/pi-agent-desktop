@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.3.0-c96442">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.4.0-c96442">
   <img alt="Platform" src="https://img.shields.io/badge/macOS-Apple%20Silicon-2c2a26">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-6b685f"></a>
 </p>
@@ -23,7 +23,7 @@
 
 ## 下载与安装
 
-[下载 Pi Agent Desktop v1.3.0（macOS Apple Silicon DMG）](https://github.com/hooper-lee/pi-agent-desktop/releases/latest/download/Pi-Agent-1.3.0-arm64.dmg)
+[下载 Pi Agent Desktop v1.4.0（macOS Apple Silicon DMG）](https://github.com/hooper-lee/pi-agent-desktop/releases/latest/download/Pi-Agent-1.4.0-arm64.dmg)
 
 1. 下载并打开 DMG；
 2. 将 **Pi Agent Desktop** 拖入“应用程序”；
@@ -46,7 +46,7 @@
 - **内置插件市场**：直接浏览 [`pi.dev/packages`](https://pi.dev/packages) 的插件，支持搜索、分类、排序和翻页。
 - **两种安装范围**：市场插件可选择安装到全局或当前项目，并持续显示实际安装路径。
 - **手动添加插件**：不在市场中的 npm、Git 或本地插件仍可通过来源地址安装。
-- **系统级 `@` 文件搜索**：除了当前项目，还可以使用 macOS Spotlight 查找本机文件并插入绝对路径。
+- **系统级 `@` 文件搜索**：除了当前项目，还可以使用 macOS Spotlight 模糊查找本机文件，或通过“浏览…”打开 Finder 按目录选择，并插入绝对路径。
 - **PDF 会话附件**：聊天附件同时支持图片和 PDF；PDF 保存在独立会话附件区，不写入项目目录。
 - **附件生命周期管理**：草稿 PDF 会临时保存，创建会话后自动绑定；删除会话时同步删除对应附件。
 - **原生目录选择器**：选择本地项目时可直接打开 Finder 目录选择窗口，无需手输路径。
@@ -125,7 +125,7 @@ PDF 不会被复制到用户的项目目录。桌面客户端将其保存在：
 - 内置 Web 服务仅监听 `127.0.0.1` 的随机本地端口。
 - 本项目不会上传 Pi 会话、API Key 或本地附件到任何远程服务器。
 - 插件市场内容来自 `pi.dev`；安装插件前请自行确认第三方包的来源与权限。
-- “系统全局”文件搜索使用 macOS Spotlight，只返回本机文件路径；默认过滤缓存、依赖目录和系统临时目录。
+- “系统全局”支持 Spotlight 模糊搜索，也支持通过原生 Finder 按目录浏览文件；默认过滤搜索结果中的缓存、依赖目录和系统临时目录。
 - 不要把 `.env`、证书、`~/.pi/agent` 或 `session-attachments` 提交到仓库。
 
 ## 项目结构
