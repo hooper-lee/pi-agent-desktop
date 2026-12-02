@@ -2,7 +2,7 @@
 
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require("electron");
 const { execFile } = require("node:child_process");
-const { statSync } = require("node:fs");
+const { readFileSync, statSync } = require("node:fs");
 const { writeFile } = require("node:fs/promises");
 const { createServer } = require("node:http");
 const path = require("node:path");
@@ -15,6 +15,9 @@ const MARKETPLACE_CACHE_TTL_MS = 2 * 60 * 1000;
 const MARKETPLACE_TYPES = new Set(["", "extension", "skill", "theme", "prompt"]);
 const MARKETPLACE_SORTS = new Set(["downloads", "recent", "name"]);
 const execFileAsync = promisify(execFile);
+const BRAND_ICON_DATA_URL = `data:image/png;base64,${readFileSync(
+  path.join(__dirname, "assets/brand-icon.png"),
+).toString("base64")}`;
 
 let mainWindow = null;
 let nextApp = null;
@@ -542,6 +545,11 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle("pi-desktop:get-app-version", (event) => {
     if (!isLocalUrl(event.senderFrame?.url ?? "")) return null;
     return app.getVersion();
+  });
+
+  ipcMain.handle("pi-desktop:get-brand-icon", (event) => {
+    if (!isLocalUrl(event.senderFrame?.url ?? "")) return null;
+    return BRAND_ICON_DATA_URL;
   });
 
   ipcMain.handle("pi-desktop:get-marketplace-page", (event, options) => {

@@ -143,7 +143,64 @@ function installVersionBadge(version) {
   });
 }
 
+function installBrandIcon(dataUrl) {
+  if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/png;base64,")) {
+    return;
+  }
+
+  const style = document.createElement("style");
+  style.dataset.piDesktopBrandStyle = "true";
+  style.textContent = `
+    button.sidebar-brand[data-pi-desktop-brand] {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 7px !important;
+    }
+
+    button.sidebar-brand[data-pi-desktop-brand]::before {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      border-radius: 9px;
+      background: center / contain no-repeat var(--pi-desktop-brand-icon);
+      content: "";
+    }
+
+    img.new-session-logo[data-pi-desktop-brand] {
+      width: 44px !important;
+      height: 44px !important;
+      object-fit: contain;
+    }
+  `;
+  document.head.append(style);
+
+  const replaceIcons = () => {
+    for (const button of document.querySelectorAll("button.sidebar-brand")) {
+      if (!(button instanceof HTMLButtonElement)) continue;
+      button.dataset.piDesktopBrand = "true";
+      button.style.setProperty("--pi-desktop-brand-icon", `url("${dataUrl}")`);
+    }
+
+    for (const image of document.querySelectorAll("img.new-session-logo")) {
+      if (!(image instanceof HTMLImageElement)) continue;
+      image.dataset.piDesktopBrand = "true";
+      if (image.src !== dataUrl) image.src = dataUrl;
+    }
+  };
+
+  replaceIcons();
+  new MutationObserver(replaceIcons).observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
+}
+
 window.addEventListener("DOMContentLoaded", () => {
+  ipcRenderer
+    .invoke("pi-desktop:get-brand-icon")
+    .then(installBrandIcon)
+    .catch(() => {});
+
   ipcRenderer
     .invoke("pi-desktop:get-app-version")
     .then((version) => {

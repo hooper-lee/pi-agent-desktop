@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.4.0-c96442">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.6.0-c96442">
   <img alt="Platform" src="https://img.shields.io/badge/macOS-Apple%20Silicon-2c2a26">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-6b685f"></a>
 </p>
@@ -23,13 +23,15 @@
 
 ## 下载与安装
 
-[下载 Pi Agent Desktop v1.4.0（macOS Apple Silicon DMG）](https://github.com/hooper-lee/pi-agent-desktop/releases/latest/download/Pi-Agent-1.4.0-arm64.dmg)
+[下载 Pi Agent Desktop v1.6.0（macOS Apple Silicon DMG）](https://github.com/hooper-lee/pi-agent-desktop/releases/download/v1.6.0/Pi-Agent-1.6.0-arm64.dmg)
 
 1. 下载并打开 DMG；
 2. 将 **Pi Agent Desktop** 拖入“应用程序”；
 3. 由于当前版本尚未使用 Apple Developer ID 签名，首次启动请在 Finder 中右键 App 并选择“打开”。
 
 安装包已经包含 Electron、Pi Web 和运行时依赖。普通用户无需安装 Node.js 或 npm，只需准备好 Pi coding agent 的模型与凭据即可使用。
+
+v1.6.0 内置 Pi Web 0.20.0 和 Pi 1.7.0，支持整文件夹上传、在文件树中移动和重命名文件，以及拖动文件到输入框生成 `@` 引用。
 
 ## 界面预览
 
