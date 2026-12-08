@@ -1,6 +1,6 @@
 {
   "name": "pi-agent-desktop",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "An unofficial macOS desktop client for Pi Web with native integrations and workflow enhancements",
   "license": "MIT",
@@ -31,7 +31,7 @@
     "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/session-attachments.cjs"
   },
   "dependencies": {
-    "@agegr/pi-web": "^0.20.0"
+    "@agegr/pi-web": "^0.21.0"
   },
   "build": {
     "appId": "com.piagent.desktop",
