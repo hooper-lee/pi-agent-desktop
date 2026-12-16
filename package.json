@@ -1,6 +1,6 @@
 {
   "name": "pi-agent-desktop",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "An unofficial macOS desktop client for Pi Web with native integrations and workflow enhancements",
   "license": "MIT",
@@ -28,20 +28,19 @@
   "scripts": {
     "desktop": "electron .",
     "dist:mac": "electron-builder --mac --arm64",
-    "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/session-attachments.cjs"
+    "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/session-attachments.cjs && node --check build/after-pack.cjs"
   },
   "dependencies": {
-    "@agegr/pi-web": "^0.21.0"
+    "@agegr/pi-web": "^0.22.2"
   },
   "build": {
     "appId": "com.piagent.desktop",
     "productName": "Pi Agent",
     "artifactName": "Pi-Agent-${version}-${arch}.${ext}",
+    "afterPack": "./build/after-pack.cjs",
     "asar": true,
     "asarUnpack": [
-      "node_modules/@agegr/pi-web/.next/**/*",
-      "node_modules/@img/**/*",
-      "node_modules/sharp/**/*"
+      "node_modules/**/*"
     ],
     "files": [
       "electron/**/*",

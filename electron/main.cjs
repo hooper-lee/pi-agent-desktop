@@ -2,7 +2,7 @@
 
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require("electron");
 const { execFile } = require("node:child_process");
-const { readFileSync, statSync } = require("node:fs");
+const { readFileSync, realpathSync, statSync } = require("node:fs");
 const { writeFile } = require("node:fs/promises");
 const { createServer } = require("node:http");
 const path = require("node:path");
@@ -408,7 +408,13 @@ function installApplicationMenu() {
 
 async function startWebServer() {
   const webPackage = require.resolve("@agegr/pi-web/package.json");
-  const webDirectory = path.dirname(webPackage);
+  const packagedRoot = realpathSync(app.getAppPath());
+  // Pi Web resolves its built-in providers from the server's working directory.
+  // Use the real dependency tree: the OS cannot chdir into the app.asar archive.
+  const webDirectory = app.isPackaged
+    ? path.join(`${packagedRoot}.unpacked`, path.dirname(path.relative(packagedRoot, webPackage)))
+    : path.dirname(webPackage);
+  process.chdir(webDirectory);
   const nextModule = require.resolve("next", { paths: [webDirectory] });
   const createNextApp = require(nextModule);
 
